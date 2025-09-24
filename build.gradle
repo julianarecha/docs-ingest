@@ -3,6 +3,7 @@ plugins {
     id("io.micronaut.application") version "4.5.4"
     id("com.gradleup.shadow") version "8.3.7"
     id("io.micronaut.aot") version "4.5.4"
+    id("jacoco")
 }
 
 version = "0.1"
@@ -12,13 +13,21 @@ repositories {
     mavenCentral()
 }
 
+ext {
+    sparkVersion = '4.0.1'
+}
+
 dependencies {
     implementation("io.micronaut.groovy:micronaut-runtime-groovy")
     implementation("io.micronaut.serde:micronaut-serde-jackson")
+    implementation("io.micronaut.reactor:micronaut-reactor")
+    implementation("io.projectreactor:reactor-core")
+    implementation("org.apache.spark:spark-launcher_2.13:${sparkVersion}")
+    implementation("org.apache.spark:spark-sql_2.13:${sparkVersion}")
     compileOnly("io.micronaut:micronaut-http-client")
     compileOnly("io.micronaut:micronaut-http-validation")
     compileOnly("io.micronaut.serde:micronaut-serde-processor")
-    runtimeOnly("ch.qos.logback:logback-classic")
+    runtimeOnly("org.slf4j:slf4j-simple:2.0.13") // Add simple SLF4J backend
     testImplementation("io.micronaut:micronaut-http-client")
 }
 
@@ -51,13 +60,38 @@ micronaut {
         optimizeClassLoading = true
         deduceEnvironment = true
         optimizeNetty = true
-        replaceLogbackXml = true
     }
 }
 
+jacoco {
+    toolVersion = "0.8.13"
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+    finalizedBy jacocoTestReport
+}
+
+jacocoTestReport {
+    dependsOn test
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
 
 tasks.named("dockerfileNative") {
     jdkVersion = "21"
 }
 
+tasks.withType(Zip).configureEach {
+    zip64 = true
+}
 
+tasks.withType(Jar).configureEach {
+    zip64 = true
+}
+
+configurations.all {
+    exclude group: 'org.apache.logging.log4j', module: 'log4j-slf4j2-impl'
+}
